@@ -10,56 +10,56 @@ const Camera = window.Camera;
 
 // ===== Global State =====
 const state = {
-    currentMode: 'tree', // 'tree' | 'nebula'
-    currentTheme: 0,
-    isPhotoShown: false,
-    isLetterShown: false,
-    lastGesture: null,
-    gestureStartTime: 0,
-    handPosition: { x: 0, y: 0, z: 0 },
-    prevHandPosition: { x: 0, y: 0, z: 0 },
-    rotationVelocity: { x: 0, y: 0 },
-    targetRotation: { x: 0, y: 0 },
-    targetScale: 1,
-    isResourcesLoaded: false,
-    lastGestureTime: 0,
-    gestureCooldown: 300 // ms
+  currentMode: "tree", // 'tree' | 'nebula'
+  currentTheme: 0,
+  isPhotoShown: false,
+  isLetterShown: false,
+  lastGesture: null,
+  gestureStartTime: 0,
+  handPosition: { x: 0, y: 0, z: 0 },
+  prevHandPosition: { x: 0, y: 0, z: 0 },
+  rotationVelocity: { x: 0, y: 0 },
+  targetRotation: { x: 0, y: 0 },
+  targetScale: 1,
+  isResourcesLoaded: false,
+  lastGestureTime: 0,
+  gestureCooldown: 300, // ms
 };
 
 // ===== Color Themes =====
 const colorThemes = [
-    {
-        name: '经典红绿',
-        primary: 0x00ff00,
-        secondary: 0xff0000,
-        accent: 0xffd700,
-        star: 0xffd700,
-        background: 0x0a0a0f
-    },
-    {
-        name: '金色华丽',
-        primary: 0xffd700,
-        secondary: 0xffa500,
-        accent: 0xffffe0,
-        star: 0xffffff,
-        background: 0x0f0a05
-    },
-    {
-        name: '冰蓝梦幻',
-        primary: 0x00bfff,
-        secondary: 0x87ceeb,
-        accent: 0xe0ffff,
-        star: 0xffffff,
-        background: 0x050a0f
-    },
-    {
-        name: '紫色魔法',
-        primary: 0x9400d3,
-        secondary: 0xff69b4,
-        accent: 0xe6e6fa,
-        star: 0xffd700,
-        background: 0x0a050f
-    }
+  {
+    name: "经典红绿",
+    primary: 0x00ff00,
+    secondary: 0xff0000,
+    accent: 0xffd700,
+    star: 0xffd700,
+    background: 0x0a0a0f,
+  },
+  {
+    name: "金色华丽",
+    primary: 0xffd700,
+    secondary: 0xffa500,
+    accent: 0xffffe0,
+    star: 0xffffff,
+    background: 0x0f0a05,
+  },
+  {
+    name: "冰蓝梦幻",
+    primary: 0x00bfff,
+    secondary: 0x87ceeb,
+    accent: 0xe0ffff,
+    star: 0xffffff,
+    background: 0x050a0f,
+  },
+  {
+    name: "紫色魔法",
+    primary: 0x9400d3,
+    secondary: 0xff69b4,
+    accent: 0xe6e6fa,
+    star: 0xffd700,
+    background: 0x0a050f,
+  },
 ];
 
 // ===== Love Letter Content =====
@@ -85,7 +85,9 @@ const loveLetterContent = `亲爱的：
                     2024年圣诞`;
 
 // ===== Demo Photo (Base64 placeholder) =====
-const demoPhotoUrl = 'data:image/svg+xml;base64,' + btoa(`
+const demoPhotoUrl =
+  "data:image/svg+xml;base64," +
+  btoa(`
 <svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -115,6 +117,12 @@ let particleSystem, particleMaterial;
 let particles = [];
 const PARTICLE_COUNT = 8000;
 
+// ===== Magic Light Sphere =====
+let magicLightSphere, magicLightMaterial;
+let lightTrail = [];
+const MAX_TRAIL_LENGTH = 30;
+let lightTrailMesh, lightTrailMaterial;
+
 // Store initial tree positions (fixed, calculated once at startup)
 let initialTreePositions = null;
 
@@ -127,138 +135,157 @@ const elements = {};
 
 // ===== Initialize Application =====
 async function init() {
-    cacheElements();
-    initThreeJS();
-    createParticleSystem();
-    await initHandGesture();
-    preloadResources();
-    animate();
+  cacheElements();
+  initThreeJS();
+  createParticleSystem();
+  createMagicLightSphere();
+  await initHandGesture();
+  preloadResources();
+  animate();
 }
 
 function cacheElements() {
-    elements.loadingOverlay = document.getElementById('loading-overlay');
-    elements.gestureIndicator = document.getElementById('gesture-indicator');
-    elements.gestureIcon = document.getElementById('gesture-icon');
-    elements.gestureText = document.getElementById('gesture-text');
-    elements.photoModal = document.getElementById('photo-modal');
-    elements.photoDisplay = document.getElementById('photo-display');
-    elements.letterModal = document.getElementById('letter-modal');
-    elements.letterContent = document.getElementById('letter-content');
-    elements.themeIndicator = document.getElementById('theme-indicator');
-    elements.themeName = document.getElementById('theme-name');
-    elements.video = document.getElementById('video');
+  elements.loadingOverlay = document.getElementById("loading-overlay");
+  elements.gestureIndicator = document.getElementById("gesture-indicator");
+  elements.gestureIcon = document.getElementById("gesture-icon");
+  elements.gestureText = document.getElementById("gesture-text");
+  elements.photoModal = document.getElementById("photo-modal");
+  elements.photoDisplay = document.getElementById("photo-display");
+  elements.letterModal = document.getElementById("letter-modal");
+  elements.letterContent = document.getElementById("letter-content");
+  elements.themeIndicator = document.getElementById("theme-indicator");
+  elements.themeName = document.getElementById("theme-name");
+  elements.video = document.getElementById("video");
 }
 
 function initThreeJS() {
-    scene = new THREE.Scene();
+  scene = new THREE.Scene();
 
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+  const width = window.innerWidth;
+  const height = window.innerHeight;
 
-    camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 1000);
-    camera.position.set(0, 0.5, 5.5); // Position camera to see full tree
-    camera.lookAt(0, 0.5, 0); // Look at center of tree (tree spans y: -1.5 to 2.5)
+  camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 1000);
+  camera.position.set(0, 0.5, 5.5); // Position camera to see full tree
+  camera.lookAt(0, 0.5, 0); // Look at center of tree (tree spans y: -1.5 to 2.5)
 
-    renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        alpha: true,
-        powerPreference: 'high-performance'
-    });
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setClearColor(colorThemes[state.currentTheme].background);
+  renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: true,
+    powerPreference: "high-performance",
+  });
+  renderer.setSize(width, height);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setClearColor(colorThemes[state.currentTheme].background);
 
-    document.getElementById('canvas-container').appendChild(renderer.domElement);
+  document.getElementById("canvas-container").appendChild(renderer.domElement);
 
-    window.addEventListener('resize', onWindowResize, false);
+  window.addEventListener("resize", onWindowResize, false);
+
+  // Add ambient light for base illumination
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+  scene.add(ambientLight);
 }
 
 function onWindowResize() {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+  const width = window.innerWidth;
+  const height = window.innerHeight;
 
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
-    renderer.setSize(width, height);
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  renderer.setSize(width, height);
 }
 
 // ===== Particle System =====
 function createParticleSystem() {
-    const geometry = new THREE.BufferGeometry();
-    const positions = new Float32Array(PARTICLE_COUNT * 3);
-    const colors = new Float32Array(PARTICLE_COUNT * 3);
-    const sizes = new Float32Array(PARTICLE_COUNT);
-    const targetPositions = new Float32Array(PARTICLE_COUNT * 3);
-    const velocities = new Float32Array(PARTICLE_COUNT * 3);
+  const geometry = new THREE.BufferGeometry();
+  const positions = new Float32Array(PARTICLE_COUNT * 3);
+  const colors = new Float32Array(PARTICLE_COUNT * 3);
+  const sizes = new Float32Array(PARTICLE_COUNT);
+  const targetPositions = new Float32Array(PARTICLE_COUNT * 3);
+  const velocities = new Float32Array(PARTICLE_COUNT * 3);
 
-    // Initialize and store fixed tree positions (calculated once)
-    initialTreePositions = new Float32Array(PARTICLE_COUNT * 3);
+  // Initialize and store fixed tree positions (calculated once)
+  initialTreePositions = new Float32Array(PARTICLE_COUNT * 3);
 
-    // Initialize particles in tree formation
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-        const treePos = getTreePosition(i / PARTICLE_COUNT);
+  // Initialize particles in tree formation
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    const treePos = getTreePosition(i / PARTICLE_COUNT);
 
-        // Store in fixed array (never changes)
-        initialTreePositions[i * 3] = treePos.x;
-        initialTreePositions[i * 3 + 1] = treePos.y;
-        initialTreePositions[i * 3 + 2] = treePos.z;
+    // Store in fixed array (never changes)
+    initialTreePositions[i * 3] = treePos.x;
+    initialTreePositions[i * 3 + 1] = treePos.y;
+    initialTreePositions[i * 3 + 2] = treePos.z;
 
-        // Set current positions
-        positions[i * 3] = treePos.x;
-        positions[i * 3 + 1] = treePos.y;
-        positions[i * 3 + 2] = treePos.z;
+    // Set current positions
+    positions[i * 3] = treePos.x;
+    positions[i * 3 + 1] = treePos.y;
+    positions[i * 3 + 2] = treePos.z;
 
-        targetPositions[i * 3] = treePos.x;
-        targetPositions[i * 3 + 1] = treePos.y;
-        targetPositions[i * 3 + 2] = treePos.z;
+    targetPositions[i * 3] = treePos.x;
+    targetPositions[i * 3 + 1] = treePos.y;
+    targetPositions[i * 3 + 2] = treePos.z;
 
-        velocities[i * 3] = 0;
-        velocities[i * 3 + 1] = 0;
-        velocities[i * 3 + 2] = 0;
+    velocities[i * 3] = 0;
+    velocities[i * 3 + 1] = 0;
+    velocities[i * 3 + 2] = 0;
 
-        sizes[i] = Math.random() * 0.03 + 0.01;
+    sizes[i] = Math.random() * 0.03 + 0.01;
 
-        // Set initial colors based on theme
-        const theme = colorThemes[state.currentTheme];
-        const colorChoice = Math.random();
-        let color;
-        if (colorChoice < 0.5) {
-            color = new THREE.Color(theme.primary);
-        } else if (colorChoice < 0.85) {
-            color = new THREE.Color(theme.secondary);
-        } else {
-            color = new THREE.Color(theme.accent);
-        }
-
-        colors[i * 3] = color.r;
-        colors[i * 3 + 1] = color.g;
-        colors[i * 3 + 2] = color.b;
+    // Set initial colors based on theme
+    const theme = colorThemes[state.currentTheme];
+    const colorChoice = Math.random();
+    let color;
+    if (colorChoice < 0.5) {
+      color = new THREE.Color(theme.primary);
+    } else if (colorChoice < 0.85) {
+      color = new THREE.Color(theme.secondary);
+    } else {
+      color = new THREE.Color(theme.accent);
     }
 
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geometry.setAttribute('customColor', new THREE.BufferAttribute(colors, 3));
-    geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
-    geometry.setAttribute('targetPosition', new THREE.BufferAttribute(targetPositions, 3));
-    geometry.setAttribute('velocity', new THREE.BufferAttribute(velocities, 3));
+    colors[i * 3] = color.r;
+    colors[i * 3 + 1] = color.g;
+    colors[i * 3 + 2] = color.b;
+  }
 
-    // Custom shader material for better performance
-    particleMaterial = new THREE.ShaderMaterial({
-        uniforms: {
-            time: { value: 0 },
-            pixelRatio: { value: renderer.getPixelRatio() }
-        },
-        vertexShader: `
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute("customColor", new THREE.BufferAttribute(colors, 3));
+  geometry.setAttribute("size", new THREE.BufferAttribute(sizes, 1));
+  geometry.setAttribute(
+    "targetPosition",
+    new THREE.BufferAttribute(targetPositions, 3),
+  );
+  geometry.setAttribute("velocity", new THREE.BufferAttribute(velocities, 3));
+
+  // Custom shader material with point light support
+  particleMaterial = new THREE.ShaderMaterial({
+    uniforms: {
+      time: { value: 0 },
+      pixelRatio: { value: renderer.getPixelRatio() },
+      lightPosition: { value: new THREE.Vector3(0, 0, 0) },
+      lightIntensity: { value: 2.0 },
+      lightColor: { value: new THREE.Color(0x00ffff) },
+    },
+    vertexShader: `
             attribute float size;
             attribute vec3 customColor;
             varying vec3 vColor;
             varying float vAlpha;
+            varying vec3 vPosition;
+            varying float vLightDistance;
+            
             uniform float time;
             uniform float pixelRatio;
+            uniform vec3 lightPosition;
 
             void main() {
                 vColor = customColor;
+                vPosition = position;
 
                 vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+
+                // Calculate distance to light
+                vLightDistance = distance(position, lightPosition);
 
                 // Depth-based size and alpha
                 float depth = -mvPosition.z;
@@ -271,10 +298,15 @@ function createParticleSystem() {
                 vAlpha = 0.6 + 0.4 * depthScale;
             }
         `,
-        fragmentShader: `
+    fragmentShader: `
             precision mediump float;
             varying vec3 vColor;
             varying float vAlpha;
+            varying vec3 vPosition;
+            varying float vLightDistance;
+            
+            uniform float lightIntensity;
+            uniform vec3 lightColor;
 
             void main() {
                 // Circular particle with soft edges
@@ -283,67 +315,307 @@ function createParticleSystem() {
 
                 float alpha = (1.0 - dist * 2.0) * vAlpha;
 
-                // Add glow effect
-                vec3 glowColor = vColor * 1.2;
+                // Point light attenuation
+                float maxLightDistance = 4.0;
+                float attenuation = 1.0 - smoothstep(0.0, maxLightDistance, vLightDistance);
+                attenuation = max(attenuation, 0.0);
 
-                gl_FragColor = vec4(glowColor, alpha);
+                // Combine base color with light effect
+                vec3 baseColor = vColor * 1.2;
+                vec3 lightEffect = lightColor * lightIntensity * attenuation * 0.8;
+                vec3 finalColor = baseColor + lightEffect;
+
+                // Enhance glow near light source
+                float glowEnhance = attenuation * 0.5;
+                finalColor += vColor * glowEnhance;
+
+                gl_FragColor = vec4(finalColor, alpha);
             }
         `,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        vertexColors: true
-    });
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexColors: true,
+  });
 
-    particleSystem = new THREE.Points(geometry, particleMaterial);
-    scene.add(particleSystem);
+  particleSystem = new THREE.Points(geometry, particleMaterial);
+  scene.add(particleSystem);
 
-    // Add star at top
-    createStar();
+  // Add star at top
+  createStar();
+}
+
+function createMagicLightSphere() {
+  // Create main light sphere
+  const sphereGeometry = new THREE.SphereGeometry(0.12, 32, 32);
+
+  magicLightMaterial = new THREE.ShaderMaterial({
+    uniforms: {
+      time: { value: 0 },
+      pixelRatio: { value: renderer.getPixelRatio() },
+      color: { value: new THREE.Color(0x00ffff) },
+    },
+    vertexShader: `
+      varying vec3 vNormal;
+      varying vec3 vPosition;
+      varying vec2 vUv;
+      
+      void main() {
+        vNormal = normalize(normalMatrix * normal);
+        vPosition = position;
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float time;
+      uniform vec3 color;
+      varying vec3 vNormal;
+      varying vec3 vPosition;
+      varying vec2 vUv;
+      
+      void main() {
+        // Pulsing effect with multiple frequencies
+        float pulse1 = sin(time * 3.0) * 0.2 + 0.8;
+        float pulse2 = sin(time * 5.0 + 1.0) * 0.1 + 0.9;
+        float pulse = pulse1 * pulse2;
+        
+        // Fresnel effect for glow - enhanced for better bloom
+        vec3 viewDir = normalize(-vPosition);
+        float fresnel = pow(1.0 - max(dot(viewDir, vNormal), 0.0), 1.5);
+        
+        // Create multiple glow layers for better bloom effect
+        float coreGlow = 1.0 - length(vUv - 0.5) * 2.0;
+        coreGlow = smoothstep(0.0, 1.0, coreGlow);
+        
+        float outerGlow = 1.0 - length(vUv - 0.5) * 1.5;
+        outerGlow = smoothstep(0.0, 1.0, outerGlow) * 0.6;
+        
+        // Combine all glow effects
+        vec3 baseColor = color * pulse;
+        vec3 coreColor = baseColor * 1.5 * coreGlow;
+        vec3 outerColor = baseColor * 0.8 * outerGlow;
+        vec3 fresnelColor = baseColor * fresnel * 2.0;
+        
+        vec3 finalColor = coreColor + outerColor + fresnelColor;
+        float alpha = (0.7 + outerGlow * 0.3 + fresnel * 0.5) * pulse;
+        
+        gl_FragColor = vec4(finalColor, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+
+  magicLightSphere = new THREE.Mesh(sphereGeometry, magicLightMaterial);
+  magicLightSphere.position.set(0, 0, 0);
+  scene.add(magicLightSphere);
+
+  // Create inner core for brighter center
+  const coreGeometry = new THREE.SphereGeometry(0.06, 16, 16);
+  const coreMaterial = new THREE.ShaderMaterial({
+    uniforms: {
+      time: { value: 0 },
+      color: { value: new THREE.Color(0xffffff) },
+    },
+    vertexShader: `
+      void main() {
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float time;
+      uniform vec3 color;
+      
+      void main() {
+        float pulse = sin(time * 4.0) * 0.2 + 0.8;
+        gl_FragColor = vec4(color * pulse, 1.0);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+
+  const coreSphere = new THREE.Mesh(coreGeometry, coreMaterial);
+  magicLightSphere.add(coreSphere);
+
+  // Create light trail
+  createLightTrail();
+}
+
+function createLightTrail() {
+  const trailGeometry = new THREE.BufferGeometry();
+  const trailPositions = new Float32Array(MAX_TRAIL_LENGTH * 3);
+  const trailColors = new Float32Array(MAX_TRAIL_LENGTH * 3);
+  const trailSizes = new Float32Array(MAX_TRAIL_LENGTH);
+
+  // Initialize trail
+  for (let i = 0; i < MAX_TRAIL_LENGTH; i++) {
+    trailPositions[i * 3] = 0;
+    trailPositions[i * 3 + 1] = 0;
+    trailPositions[i * 3 + 2] = 0;
+
+    trailColors[i * 3] = 0;
+    trailColors[i * 3 + 1] = 1;
+    trailColors[i * 3 + 2] = 1;
+
+    trailSizes[i] = 0;
+  }
+
+  trailGeometry.setAttribute(
+    "position",
+    new THREE.BufferAttribute(trailPositions, 3),
+  );
+  trailGeometry.setAttribute(
+    "customColor",
+    new THREE.BufferAttribute(trailColors, 3),
+  );
+  trailGeometry.setAttribute("size", new THREE.BufferAttribute(trailSizes, 1));
+
+  lightTrailMaterial = new THREE.ShaderMaterial({
+    uniforms: {
+      pixelRatio: { value: renderer.getPixelRatio() },
+    },
+    vertexShader: `
+      attribute float size;
+      attribute vec3 customColor;
+      varying vec3 vColor;
+      varying float vAlpha;
+      uniform float pixelRatio;
+      
+      void main() {
+        vColor = customColor;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        
+        // Calculate alpha based on position in trail (older = more transparent)
+        vAlpha = 1.0 - (float(gl_VertexID) / float(MAX_TRAIL_LENGTH));
+        
+        gl_PointSize = size * 200.0 * pixelRatio * vAlpha;
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: `
+      precision mediump float;
+      varying vec3 vColor;
+      varying float vAlpha;
+      
+      void main() {
+        float dist = length(gl_PointCoord - vec2(0.5));
+        if (dist > 0.5) discard;
+        
+        float alpha = (1.0 - dist * 2.0) * vAlpha;
+        gl_FragColor = vec4(vColor * 1.5, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexColors: true,
+    defines: {
+      MAX_TRAIL_LENGTH: MAX_TRAIL_LENGTH.toFixed(1),
+    },
+  });
+
+  lightTrailMesh = new THREE.Points(trailGeometry, lightTrailMaterial);
+  scene.add(lightTrailMesh);
+}
+
+function updateLightTrail(newPosition) {
+  // Add new position to trail
+  lightTrail.unshift({
+    x: newPosition.x,
+    y: newPosition.y,
+    z: newPosition.z,
+  });
+
+  // Remove oldest position if trail is too long
+  if (lightTrail.length > MAX_TRAIL_LENGTH) {
+    lightTrail.pop();
+  }
+
+  // Update geometry
+  const positions = lightTrailMesh.geometry.attributes.position.array;
+  const sizes = lightTrailMesh.geometry.attributes.size.array;
+
+  for (let i = 0; i < MAX_TRAIL_LENGTH; i++) {
+    if (i < lightTrail.length) {
+      positions[i * 3] = lightTrail[i].x;
+      positions[i * 3 + 1] = lightTrail[i].y;
+      positions[i * 3 + 2] = lightTrail[i].z;
+
+      // Size decreases with age
+      const ageFactor = 1.0 - i / MAX_TRAIL_LENGTH;
+      sizes[i] = 0.08 * ageFactor;
+    } else {
+      positions[i * 3] = 0;
+      positions[i * 3 + 1] = 0;
+      positions[i * 3 + 2] = 0;
+      sizes[i] = 0;
+    }
+  }
+
+  lightTrailMesh.geometry.attributes.position.needsUpdate = true;
+  lightTrailMesh.geometry.attributes.size.needsUpdate = true;
 }
 
 function createStar() {
-    const starGeometry = new THREE.BufferGeometry();
-    const starVertices = [];
-    const starColors = [];
-    const starSizes = [];
+  const starGeometry = new THREE.BufferGeometry();
+  const starVertices = [];
+  const starColors = [];
+  const starSizes = [];
 
-    // Star position at tree top (matches tree height: bottom=-1.5, top=2.5)
-    const starY = 2.6;
+  // Star position at tree top (matches tree height: bottom=-1.5, top=2.5)
+  const starY = 2.6;
 
-    // Create star shape with multiple particles - 5-pointed star pattern
-    for (let i = 0; i < 150; i++) {
-        const angle = (i / 150) * Math.PI * 2;
+  // Create star shape with multiple particles - 5-pointed star pattern
+  for (let i = 0; i < 150; i++) {
+    const angle = (i / 150) * Math.PI * 2;
 
-        // Create 5-pointed star shape
-        const pointFactor = Math.cos(angle * 2.5) * 0.5 + 0.5;
-        const radius = 0.08 + pointFactor * 0.12;
+    // Create 5-pointed star shape
+    const pointFactor = Math.cos(angle * 2.5) * 0.5 + 0.5;
+    const radius = 0.08 + pointFactor * 0.12;
 
-        // Add glow particles around star
-        const isGlow = i > 100;
-        const glowRadius = isGlow ? 0.2 + Math.random() * 0.15 : radius;
-        const finalRadius = isGlow ? glowRadius : radius;
+    // Add glow particles around star
+    const isGlow = i > 100;
+    const glowRadius = isGlow ? 0.2 + Math.random() * 0.15 : radius;
+    const finalRadius = isGlow ? glowRadius : radius;
 
-        starVertices.push(
-            Math.cos(angle) * finalRadius,
-            starY + Math.sin(angle) * finalRadius * 0.3 + (Math.random() - 0.5) * 0.05,
-            Math.sin(angle) * finalRadius * 0.3
-        );
+    starVertices.push(
+      Math.cos(angle) * finalRadius,
+      starY +
+        Math.sin(angle) * finalRadius * 0.3 +
+        (Math.random() - 0.5) * 0.05,
+      Math.sin(angle) * finalRadius * 0.3,
+    );
 
-        const color = new THREE.Color(colorThemes[state.currentTheme].star);
-        starColors.push(color.r, color.g, color.b);
-        starSizes.push(isGlow ? 0.02 + Math.random() * 0.02 : 0.05 + Math.random() * 0.03);
-    }
+    const color = new THREE.Color(colorThemes[state.currentTheme].star);
+    starColors.push(color.r, color.g, color.b);
+    starSizes.push(
+      isGlow ? 0.02 + Math.random() * 0.02 : 0.05 + Math.random() * 0.03,
+    );
+  }
 
-    starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starVertices, 3));
-    starGeometry.setAttribute('customColor', new THREE.Float32BufferAttribute(starColors, 3));
-    starGeometry.setAttribute('size', new THREE.Float32BufferAttribute(starSizes, 1));
+  starGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(starVertices, 3),
+  );
+  starGeometry.setAttribute(
+    "customColor",
+    new THREE.Float32BufferAttribute(starColors, 3),
+  );
+  starGeometry.setAttribute(
+    "size",
+    new THREE.Float32BufferAttribute(starSizes, 1),
+  );
 
-    const starMaterial = new THREE.ShaderMaterial({
-        uniforms: {
-            pixelRatio: { value: renderer.getPixelRatio() }
-        },
-        vertexShader: `
+  const starMaterial = new THREE.ShaderMaterial({
+    uniforms: {
+      pixelRatio: { value: renderer.getPixelRatio() },
+    },
+    vertexShader: `
             attribute float size;
             attribute vec3 customColor;
             varying vec3 vColor;
@@ -356,7 +628,7 @@ function createStar() {
                 gl_Position = projectionMatrix * mvPosition;
             }
         `,
-        fragmentShader: `
+    fragmentShader: `
             precision mediump float;
             varying vec3 vColor;
 
@@ -367,549 +639,637 @@ function createStar() {
                 gl_FragColor = vec4(vColor * 1.5, alpha);
             }
         `,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        vertexColors: true
-    });
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexColors: true,
+  });
 
-    const starPoints = new THREE.Points(starGeometry, starMaterial);
-    starPoints.name = 'star';
-    scene.add(starPoints);
+  const starPoints = new THREE.Points(starGeometry, starMaterial);
+  starPoints.name = "star";
+  scene.add(starPoints);
 }
 
 function getTreePosition(t) {
-    // Generate Christmas tree shape - cone/pyramid visible from front
-    // Tree grows upward: bottom at y=-1.5, top at y=2.5
-    const treeBottom = -1.5;
-    const treeTop = 2.5;
-    const treeHeight = treeTop - treeBottom;
+  // Generate Christmas tree shape - cone/pyramid visible from front
+  // Tree grows upward: bottom at y=-1.5, top at y=2.5
+  const treeBottom = -1.5;
+  const treeTop = 2.5;
+  const treeHeight = treeTop - treeBottom;
 
-    // Use sqrt distribution to concentrate more particles at the bottom (wider part)
-    // This creates a more natural density distribution
-    const heightRatio = Math.sqrt(t);
-    const y = treeBottom + heightRatio * treeHeight;
+  // Use sqrt distribution to concentrate more particles at the bottom (wider part)
+  // This creates a more natural density distribution
+  const heightRatio = Math.sqrt(t);
+  const y = treeBottom + heightRatio * treeHeight;
 
-    // Normalized height for radius calculation (0 at bottom, 1 at top)
-    const normalizedY = (y - treeBottom) / treeHeight;
+  // Normalized height for radius calculation (0 at bottom, 1 at top)
+  const normalizedY = (y - treeBottom) / treeHeight;
 
-    // Tree silhouette - wider at bottom, pointed at top
-    // Classic Christmas tree cone profile
-    const baseRadius = 1.6;
-    const maxRadius = baseRadius * (1 - normalizedY * 0.95);
+  // Tree silhouette - wider at bottom, pointed at top
+  // Classic Christmas tree cone profile
+  const baseRadius = 1.6;
+  const maxRadius = baseRadius * (1 - normalizedY * 0.95);
 
-    // Create layered branches effect (5 tiers)
-    const layerCount = 5;
-    const layerProgress = (normalizedY * layerCount) % 1;
+  // Create layered branches effect (5 tiers)
+  const layerCount = 5;
+  const layerProgress = (normalizedY * layerCount) % 1;
 
-    // Branch wave effect - creates scalloped edge
-    const branchWave = Math.sin(layerProgress * Math.PI) * 0.15;
+  // Branch wave effect - creates scalloped edge
+  const branchWave = Math.sin(layerProgress * Math.PI) * 0.15;
 
-    // Random angle for circular distribution
-    const angle = Math.random() * Math.PI * 2;
+  // Random angle for circular distribution
+  const angle = Math.random() * Math.PI * 2;
 
-    // Final radius with variation
-    const radiusVariation = 0.7 + Math.random() * 0.3;
-    const radius = (maxRadius + branchWave) * radiusVariation;
+  // Final radius with variation
+  const radiusVariation = 0.7 + Math.random() * 0.3;
+  const radius = (maxRadius + branchWave) * radiusVariation;
 
-    // Small jitter for natural look
-    const jitter = 0.05;
+  // Small jitter for natural look
+  const jitter = 0.05;
 
-    return {
-        x: Math.cos(angle) * radius + (Math.random() - 0.5) * jitter,
-        y: y,
-        z: Math.sin(angle) * radius + (Math.random() - 0.5) * jitter
-    };
+  return {
+    x: Math.cos(angle) * radius + (Math.random() - 0.5) * jitter,
+    y: y,
+    z: Math.sin(angle) * radius + (Math.random() - 0.5) * jitter,
+  };
 }
 
 function getNebulaPosition() {
-    // Generate random nebula/galaxy shape
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.acos(2 * Math.random() - 1);
-    const radius = 1.5 + Math.random() * 1.5;
+  // Generate random nebula/galaxy shape
+  const theta = Math.random() * Math.PI * 2;
+  const phi = Math.acos(2 * Math.random() - 1);
+  const radius = 1.5 + Math.random() * 1.5;
 
-    // Add spiral effect
-    const spiralOffset = theta * 0.3;
+  // Add spiral effect
+  const spiralOffset = theta * 0.3;
 
-    return {
-        x: radius * Math.sin(phi) * Math.cos(theta + spiralOffset),
-        y: radius * Math.cos(phi) * 0.6, // Flatten slightly
-        z: radius * Math.sin(phi) * Math.sin(theta + spiralOffset)
-    };
+  return {
+    x: radius * Math.sin(phi) * Math.cos(theta + spiralOffset),
+    y: radius * Math.cos(phi) * 0.6, // Flatten slightly
+    z: radius * Math.sin(phi) * Math.sin(theta + spiralOffset),
+  };
 }
 
 // ===== Gesture Recognition =====
 async function initHandGesture() {
-    videoElement = elements.video;
+  videoElement = elements.video;
 
-    // Check if MediaPipe is available from CDN
-    if (typeof Hands === 'undefined' || typeof Camera === 'undefined') {
-        console.warn('MediaPipe not loaded from CDN, gesture recognition disabled');
-        updateGestureIndicator('⚠️', '手势识别未加载');
-        return;
-    }
+  // Check if MediaPipe is available from CDN
+  if (typeof Hands === "undefined" || typeof Camera === "undefined") {
+    console.warn("MediaPipe not loaded from CDN, gesture recognition disabled");
+    updateGestureIndicator("⚠️", "手势识别未加载");
+    return;
+  }
 
-    try {
-        hands = new Hands({
-            locateFile: (file) => {
-                return `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`;
-            }
-        });
+  try {
+    hands = new Hands({
+      locateFile: (file) => {
+        return `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`;
+      },
+    });
 
-        hands.setOptions({
-            maxNumHands: 1,
-            modelComplexity: 0, // Use lite model for better performance
-            minDetectionConfidence: 0.7,
-            minTrackingConfidence: 0.5
-        });
+    hands.setOptions({
+      maxNumHands: 1,
+      modelComplexity: 0, // Use lite model for better performance
+      minDetectionConfidence: 0.7,
+      minTrackingConfidence: 0.5,
+    });
 
-        hands.onResults(onHandResults);
+    hands.onResults(onHandResults);
 
-        cameraInstance = new Camera(videoElement, {
-            onFrame: async () => {
-                if (isHandsInitialized) {
-                    await hands.send({ image: videoElement });
-                }
-            },
-            width: 320,
-            height: 240
-        });
+    cameraInstance = new Camera(videoElement, {
+      onFrame: async () => {
+        if (isHandsInitialized) {
+          await hands.send({ image: videoElement });
+        }
+      },
+      width: 320,
+      height: 240,
+    });
 
-        await cameraInstance.start();
-        isHandsInitialized = true;
+    await cameraInstance.start();
+    isHandsInitialized = true;
 
-        console.log('Hand gesture recognition initialized');
-    } catch (error) {
-        console.error('Failed to initialize hand gesture:', error);
-        updateGestureIndicator('⚠️', '手势识别初始化失败');
-    }
+    console.log("Hand gesture recognition initialized");
+  } catch (error) {
+    console.error("Failed to initialize hand gesture:", error);
+    updateGestureIndicator("⚠️", "手势识别初始化失败");
+  }
 }
 
 function onHandResults(results) {
-    if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
-        state.lastGesture = null;
-        updateGestureIndicator('🤚', '等待手势...');
-        return;
+  if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
+    state.lastGesture = null;
+    updateGestureIndicator("🤚", "等待手势...");
+    return;
+  }
+
+  const landmarks = results.multiHandLandmarks[0];
+
+  // Update hand position for rotation control and magic light
+  const wrist = landmarks[0];
+  state.prevHandPosition = { ...state.handPosition };
+  state.handPosition = {
+    x: wrist.x,
+    y: wrist.y,
+    z: wrist.z || 0.5,
+  };
+
+  // Convert hand position to 3D scene coordinates for magic light
+  // MediaPipe coordinates: x: 0-1 (left-right), y: 0-1 (top-bottom), z: depth
+  const sceneX = (state.handPosition.x - 0.5) * 8; // Map to -4 to 4
+  const sceneY = (0.5 - state.handPosition.y) * 6; // Map to -3 to 3 (flip Y)
+  const sceneZ = state.handPosition.z * 2; // Scale depth
+
+  // Update magic light sphere position
+  if (magicLightSphere) {
+    magicLightSphere.position.set(sceneX, sceneY, sceneZ);
+
+    // Update light position in particle shader
+    particleMaterial.uniforms.lightPosition.value.set(sceneX, sceneY, sceneZ);
+
+    // Update light trail
+    updateLightTrail({ x: sceneX, y: sceneY, z: sceneZ });
+  }
+
+  // Recognize gesture
+  const gesture = recognizeGesture(landmarks);
+
+  if (gesture && gesture !== state.lastGesture) {
+    const now = Date.now();
+    if (now - state.lastGestureTime > state.gestureCooldown) {
+      handleGesture(gesture);
+      state.lastGestureTime = now;
     }
+  }
 
-    const landmarks = results.multiHandLandmarks[0];
+  state.lastGesture = gesture;
 
-    // Update hand position for rotation control
-    const wrist = landmarks[0];
-    state.prevHandPosition = { ...state.handPosition };
-    state.handPosition = {
-        x: wrist.x,
-        y: wrist.y,
-        z: wrist.z || 0.5
-    };
-
-    // Recognize gesture
-    const gesture = recognizeGesture(landmarks);
-
-    if (gesture && gesture !== state.lastGesture) {
-        const now = Date.now();
-        if (now - state.lastGestureTime > state.gestureCooldown) {
-            handleGesture(gesture);
-            state.lastGestureTime = now;
-        }
-    }
-
-    state.lastGesture = gesture;
-
-    // Handle palm movement for nebula rotation
-    if (gesture === 'palm' && state.currentMode === 'nebula') {
-        handlePalmMovement();
-    }
+  // Handle palm movement for nebula rotation
+  if (gesture === "palm" && state.currentMode === "nebula") {
+    handlePalmMovement();
+  }
 }
 
 function recognizeGesture(landmarks) {
-    // Calculate finger states
-    const thumbTip = landmarks[4];
-    const indexTip = landmarks[8];
-    const middleTip = landmarks[12];
-    const ringTip = landmarks[16];
-    const pinkyTip = landmarks[20];
+  // Calculate finger states
+  const thumbTip = landmarks[4];
+  const indexTip = landmarks[8];
+  const middleTip = landmarks[12];
+  const ringTip = landmarks[16];
+  const pinkyTip = landmarks[20];
 
-    const thumbIP = landmarks[3];
-    const indexPIP = landmarks[6];
-    const middlePIP = landmarks[10];
-    const ringPIP = landmarks[14];
-    const pinkyPIP = landmarks[18];
+  const thumbIP = landmarks[3];
+  const indexPIP = landmarks[6];
+  const middlePIP = landmarks[10];
+  const ringPIP = landmarks[14];
+  const pinkyPIP = landmarks[18];
 
-    const wrist = landmarks[0];
+  const wrist = landmarks[0];
 
-    // Finger extended check
-    const isThumbExtended = thumbTip.x < thumbIP.x; // For right hand
-    const isIndexExtended = indexTip.y < indexPIP.y;
-    const isMiddleExtended = middleTip.y < middlePIP.y;
-    const isRingExtended = ringTip.y < ringPIP.y;
-    const isPinkyExtended = pinkyTip.y < pinkyPIP.y;
+  // Finger extended check
+  const isThumbExtended = thumbTip.x < thumbIP.x; // For right hand
+  const isIndexExtended = indexTip.y < indexPIP.y;
+  const isMiddleExtended = middleTip.y < middlePIP.y;
+  const isRingExtended = ringTip.y < ringPIP.y;
+  const isPinkyExtended = pinkyTip.y < pinkyPIP.y;
 
-    // Count extended fingers
-    const extendedCount = [isIndexExtended, isMiddleExtended, isRingExtended, isPinkyExtended].filter(Boolean).length;
+  // Count extended fingers
+  const extendedCount = [
+    isIndexExtended,
+    isMiddleExtended,
+    isRingExtended,
+    isPinkyExtended,
+  ].filter(Boolean).length;
 
-    // 👊 Fist - all fingers closed
-    if (!isIndexExtended && !isMiddleExtended && !isRingExtended && !isPinkyExtended) {
-        return 'fist';
-    }
+  // 👊 Fist - all fingers closed
+  if (
+    !isIndexExtended &&
+    !isMiddleExtended &&
+    !isRingExtended &&
+    !isPinkyExtended
+  ) {
+    return "fist";
+  }
 
-    // 🖐 Palm - all fingers extended
-    if (isIndexExtended && isMiddleExtended && isRingExtended && isPinkyExtended) {
-        return 'palm';
-    }
+  // 🖐 Palm - all fingers extended
+  if (
+    isIndexExtended &&
+    isMiddleExtended &&
+    isRingExtended &&
+    isPinkyExtended
+  ) {
+    return "palm";
+  }
 
-    // 👉 Pointing - only index extended
-    if (isIndexExtended && !isMiddleExtended && !isRingExtended && !isPinkyExtended) {
-        return 'pointing';
-    }
+  // 👉 Pointing - only index extended
+  if (
+    isIndexExtended &&
+    !isMiddleExtended &&
+    !isRingExtended &&
+    !isPinkyExtended
+  ) {
+    return "pointing";
+  }
 
-    // ✌️ Peace - index and middle extended
-    if (isIndexExtended && isMiddleExtended && !isRingExtended && !isPinkyExtended) {
-        return 'peace';
-    }
+  // ✌️ Peace - index and middle extended
+  if (
+    isIndexExtended &&
+    isMiddleExtended &&
+    !isRingExtended &&
+    !isPinkyExtended
+  ) {
+    return "peace";
+  }
 
-    // 👌 OK - thumb and index form circle, others extended
-    const thumbIndexDist = Math.sqrt(
-        Math.pow(thumbTip.x - indexTip.x, 2) +
-        Math.pow(thumbTip.y - indexTip.y, 2)
-    );
+  // 👌 OK - thumb and index form circle, others extended
+  const thumbIndexDist = Math.sqrt(
+    Math.pow(thumbTip.x - indexTip.x, 2) + Math.pow(thumbTip.y - indexTip.y, 2),
+  );
 
-    if (thumbIndexDist < 0.1 && isMiddleExtended && isRingExtended && isPinkyExtended) {
-        return 'ok';
-    }
+  if (
+    thumbIndexDist < 0.1 &&
+    isMiddleExtended &&
+    isRingExtended &&
+    isPinkyExtended
+  ) {
+    return "ok";
+  }
 
-    return null;
+  return null;
 }
 
 function handleGesture(gesture) {
-    elements.gestureIndicator.classList.add('active');
-    setTimeout(() => elements.gestureIndicator.classList.remove('active'), 300);
+  elements.gestureIndicator.classList.add("active");
+  setTimeout(() => elements.gestureIndicator.classList.remove("active"), 300);
 
-    switch (gesture) {
-        case 'fist':
-            updateGestureIndicator('👊', '圣诞树形态');
-            transitionToTree();
-            break;
+  switch (gesture) {
+    case "fist":
+      updateGestureIndicator("👊", "圣诞树形态");
+      transitionToTree();
+      break;
 
-        case 'palm':
-            updateGestureIndicator('🖐', '星云形态');
-            transitionToNebula();
-            break;
+    case "palm":
+      updateGestureIndicator("🖐", "星云形态");
+      transitionToNebula();
+      break;
 
-        case 'pointing':
-            updateGestureIndicator('👉', '展示照片');
-            showPhoto();
-            break;
+    case "pointing":
+      updateGestureIndicator("👉", "展示照片");
+      showPhoto();
+      break;
 
-        case 'ok':
-            updateGestureIndicator('👌', '告白信');
-            showLoveLetter();
-            break;
+    case "ok":
+      updateGestureIndicator("👌", "告白信");
+      showLoveLetter();
+      break;
 
-        case 'peace':
-            updateGestureIndicator('✌️', '切换主题');
-            cycleColorTheme();
-            break;
-    }
+    case "peace":
+      updateGestureIndicator("✌️", "切换主题");
+      cycleColorTheme();
+      break;
+  }
 }
 
 function updateGestureIndicator(icon, text) {
-    elements.gestureIcon.textContent = icon;
-    elements.gestureText.textContent = text;
+  elements.gestureIcon.textContent = icon;
+  elements.gestureText.textContent = text;
 }
 
 function handlePalmMovement() {
-    const dx = (state.handPosition.x - state.prevHandPosition.x) * 3;
-    const dy = (state.handPosition.y - state.prevHandPosition.y) * 3;
+  const dx = (state.handPosition.x - state.prevHandPosition.x) * 3;
+  const dy = (state.handPosition.y - state.prevHandPosition.y) * 3;
 
-    // Apply rotation based on hand movement
-    state.rotationVelocity.y += dx;
-    state.rotationVelocity.x += dy;
+  // Apply rotation based on hand movement
+  state.rotationVelocity.y += dx;
+  state.rotationVelocity.x += dy;
 
-    // Calculate scale based on hand distance (z position)
-    const baseZ = 0.5;
-    const zDelta = (baseZ - state.handPosition.z) * 2;
-    state.targetScale = Math.max(0.5, Math.min(2, 1 + zDelta));
+  // Calculate scale based on hand distance (z position)
+  const baseZ = 0.5;
+  const zDelta = (baseZ - state.handPosition.z) * 2;
+  state.targetScale = Math.max(0.5, Math.min(2, 1 + zDelta));
 }
 
 // ===== Mode Transitions =====
 function transitionToTree() {
-    if (state.currentMode === 'tree') return;
-    state.currentMode = 'tree';
+  if (state.currentMode === "tree") return;
+  state.currentMode = "tree";
 
-    hideModals();
+  hideModals();
 
-    // Reset rotation state to fix upside-down tree bug
-    state.rotationVelocity = { x: 0, y: 0 };
-    state.targetRotation = { x: 0, y: 0 };
+  // Reset rotation state to fix upside-down tree bug
+  state.rotationVelocity = { x: 0, y: 0 };
+  state.targetRotation = { x: 0, y: 0 };
 
-    const targetPositions = particleSystem.geometry.attributes.targetPosition.array;
+  const targetPositions =
+    particleSystem.geometry.attributes.targetPosition.array;
 
-    // Use stored initial tree positions (no recalculation)
-    for (let i = 0; i < PARTICLE_COUNT * 3; i++) {
-        targetPositions[i] = initialTreePositions[i];
-    }
+  // Use stored initial tree positions (no recalculation)
+  for (let i = 0; i < PARTICLE_COUNT * 3; i++) {
+    targetPositions[i] = initialTreePositions[i];
+  }
 
-    particleSystem.geometry.attributes.targetPosition.needsUpdate = true;
+  particleSystem.geometry.attributes.targetPosition.needsUpdate = true;
 
-    // Show star
-    const star = scene.getObjectByName('star');
-    if (star) star.visible = true;
+  // Show star
+  const star = scene.getObjectByName("star");
+  if (star) star.visible = true;
 }
 
 function transitionToNebula() {
-    if (state.currentMode === 'nebula') return;
-    state.currentMode = 'nebula';
+  if (state.currentMode === "nebula") return;
+  state.currentMode = "nebula";
 
-    hideModals();
+  hideModals();
 
-    const targetPositions = particleSystem.geometry.attributes.targetPosition.array;
+  const targetPositions =
+    particleSystem.geometry.attributes.targetPosition.array;
 
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-        const nebulaPos = getNebulaPosition();
-        targetPositions[i * 3] = nebulaPos.x;
-        targetPositions[i * 3 + 1] = nebulaPos.y;
-        targetPositions[i * 3 + 2] = nebulaPos.z;
-    }
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    const nebulaPos = getNebulaPosition();
+    targetPositions[i * 3] = nebulaPos.x;
+    targetPositions[i * 3 + 1] = nebulaPos.y;
+    targetPositions[i * 3 + 2] = nebulaPos.z;
+  }
 
-    particleSystem.geometry.attributes.targetPosition.needsUpdate = true;
+  particleSystem.geometry.attributes.targetPosition.needsUpdate = true;
 
-    // Hide star
-    const star = scene.getObjectByName('star');
-    if (star) star.visible = false;
+  // Hide star
+  const star = scene.getObjectByName("star");
+  if (star) star.visible = false;
 }
 
 // ===== Photo & Letter Functions =====
 function showPhoto() {
-    if (state.isPhotoShown) {
-        hidePhoto();
-        return;
-    }
+  if (state.isPhotoShown) {
+    hidePhoto();
+    return;
+  }
 
-    state.isPhotoShown = true;
-    elements.photoDisplay.src = demoPhotoUrl;
-    elements.photoModal.classList.remove('hidden');
+  state.isPhotoShown = true;
+  elements.photoDisplay.src = demoPhotoUrl;
+  elements.photoModal.classList.remove("hidden");
 }
 
 function hidePhoto() {
-    state.isPhotoShown = false;
-    elements.photoModal.classList.add('hidden');
+  state.isPhotoShown = false;
+  elements.photoModal.classList.add("hidden");
 }
 
 function showLoveLetter() {
-    if (state.isLetterShown) {
-        hideLoveLetter();
-        return;
+  if (state.isLetterShown) {
+    hideLoveLetter();
+    return;
+  }
+
+  state.isLetterShown = true;
+  elements.letterContent.textContent = "";
+  elements.letterModal.classList.remove("hidden");
+
+  // Typewriter effect
+  let charIndex = 0;
+  const typeSpeed = 50;
+
+  function typeNextChar() {
+    if (charIndex < loveLetterContent.length && state.isLetterShown) {
+      elements.letterContent.textContent += loveLetterContent[charIndex];
+      charIndex++;
+      setTimeout(typeNextChar, typeSpeed);
     }
+  }
 
-    state.isLetterShown = true;
-    elements.letterContent.textContent = '';
-    elements.letterModal.classList.remove('hidden');
-
-    // Typewriter effect
-    let charIndex = 0;
-    const typeSpeed = 50;
-
-    function typeNextChar() {
-        if (charIndex < loveLetterContent.length && state.isLetterShown) {
-            elements.letterContent.textContent += loveLetterContent[charIndex];
-            charIndex++;
-            setTimeout(typeNextChar, typeSpeed);
-        }
-    }
-
-    setTimeout(typeNextChar, 300);
+  setTimeout(typeNextChar, 300);
 }
 
 function hideLoveLetter() {
-    state.isLetterShown = false;
-    elements.letterModal.classList.add('hidden');
+  state.isLetterShown = false;
+  elements.letterModal.classList.add("hidden");
 }
 
 function hideModals() {
-    hidePhoto();
-    hideLoveLetter();
+  hidePhoto();
+  hideLoveLetter();
 }
 
 // ===== Color Theme =====
 function cycleColorTheme() {
-    state.currentTheme = (state.currentTheme + 1) % colorThemes.length;
-    const theme = colorThemes[state.currentTheme];
+  state.currentTheme = (state.currentTheme + 1) % colorThemes.length;
+  const theme = colorThemes[state.currentTheme];
 
-    // Update background
-    renderer.setClearColor(theme.background);
+  // Update background
+  renderer.setClearColor(theme.background);
 
-    // Update particle colors with smooth transition
-    const colors = particleSystem.geometry.attributes.customColor.array;
+  // Update particle colors with smooth transition
+  const colors = particleSystem.geometry.attributes.customColor.array;
 
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-        const colorChoice = Math.random();
-        let color;
-        if (colorChoice < 0.5) {
-            color = new THREE.Color(theme.primary);
-        } else if (colorChoice < 0.85) {
-            color = new THREE.Color(theme.secondary);
-        } else {
-            color = new THREE.Color(theme.accent);
-        }
-
-        colors[i * 3] = color.r;
-        colors[i * 3 + 1] = color.g;
-        colors[i * 3 + 2] = color.b;
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    const colorChoice = Math.random();
+    let color;
+    if (colorChoice < 0.5) {
+      color = new THREE.Color(theme.primary);
+    } else if (colorChoice < 0.85) {
+      color = new THREE.Color(theme.secondary);
+    } else {
+      color = new THREE.Color(theme.accent);
     }
 
-    particleSystem.geometry.attributes.customColor.needsUpdate = true;
+    colors[i * 3] = color.r;
+    colors[i * 3 + 1] = color.g;
+    colors[i * 3 + 2] = color.b;
+  }
 
-    // Update star colors
-    const star = scene.getObjectByName('star');
-    if (star) {
-        const starColors = star.geometry.attributes.customColor.array;
-        const starColor = new THREE.Color(theme.star);
-        for (let i = 0; i < starColors.length / 3; i++) {
-            starColors[i * 3] = starColor.r;
-            starColors[i * 3 + 1] = starColor.g;
-            starColors[i * 3 + 2] = starColor.b;
-        }
-        star.geometry.attributes.customColor.needsUpdate = true;
+  particleSystem.geometry.attributes.customColor.needsUpdate = true;
+
+  // Update star colors
+  const star = scene.getObjectByName("star");
+  if (star) {
+    const starColors = star.geometry.attributes.customColor.array;
+    const starColor = new THREE.Color(theme.star);
+    for (let i = 0; i < starColors.length / 3; i++) {
+      starColors[i * 3] = starColor.r;
+      starColors[i * 3 + 1] = starColor.g;
+      starColors[i * 3 + 2] = starColor.b;
     }
+    star.geometry.attributes.customColor.needsUpdate = true;
+  }
 
-    // Show theme indicator
-    elements.themeName.textContent = theme.name;
-    elements.themeIndicator.classList.remove('hidden');
+  // Show theme indicator
+  elements.themeName.textContent = theme.name;
+  elements.themeIndicator.classList.remove("hidden");
 
-    setTimeout(() => {
-        elements.themeIndicator.classList.add('hidden');
-    }, 2000);
+  setTimeout(() => {
+    elements.themeIndicator.classList.add("hidden");
+  }, 2000);
 }
 
 // ===== Resource Preloading =====
 function preloadResources() {
-    // Preload photo
-    const img = new Image();
-    img.src = demoPhotoUrl;
-    img.onload = () => {
-        state.isResourcesLoaded = true;
-        elements.loadingOverlay.classList.add('hidden');
-    };
+  // Preload photo
+  const img = new Image();
+  img.src = demoPhotoUrl;
+  img.onload = () => {
+    state.isResourcesLoaded = true;
+    elements.loadingOverlay.classList.add("hidden");
+  };
 
-    // Fallback if image fails
-    img.onerror = () => {
-        state.isResourcesLoaded = true;
-        elements.loadingOverlay.classList.add('hidden');
-    };
+  // Fallback if image fails
+  img.onerror = () => {
+    state.isResourcesLoaded = true;
+    elements.loadingOverlay.classList.add("hidden");
+  };
 
-    // Timeout fallback
-    setTimeout(() => {
-        if (!state.isResourcesLoaded) {
-            state.isResourcesLoaded = true;
-            elements.loadingOverlay.classList.add('hidden');
-        }
-    }, 3000);
+  // Timeout fallback
+  setTimeout(() => {
+    if (!state.isResourcesLoaded) {
+      state.isResourcesLoaded = true;
+      elements.loadingOverlay.classList.add("hidden");
+    }
+  }, 3000);
 }
 
 // ===== Animation Loop =====
 function animate() {
-    requestAnimationFrame(animate);
+  requestAnimationFrame(animate);
 
-    const time = performance.now() * 0.001;
+  const time = performance.now() * 0.001;
 
-    // Update shader time
-    particleMaterial.uniforms.time.value = time;
+  // Update shader time
+  particleMaterial.uniforms.time.value = time;
 
-    // Smooth particle transitions
-    updateParticlePositions();
+  // Update magic light sphere shader uniforms
+  if (magicLightMaterial) {
+    magicLightMaterial.uniforms.time.value = time;
 
-    // Apply rotation and scale with smoothing
-    applyTransformations(time);
+    // Update core sphere material (first child)
+    if (magicLightSphere && magicLightSphere.children.length > 0) {
+      magicLightSphere.children[0].material.uniforms.time.value = time;
+    }
+  }
 
-    renderer.render(scene, camera);
+  // Animate light color based on theme
+  const theme = colorThemes[state.currentTheme];
+  const lightColor = new THREE.Color(theme.accent);
+  if (magicLightMaterial) {
+    magicLightMaterial.uniforms.color.value.lerp(lightColor, 0.05);
+  }
+  particleMaterial.uniforms.lightColor.value.lerp(lightColor, 0.05);
+
+  // Update trail colors to match theme
+  if (lightTrailMesh) {
+    const trailColors = lightTrailMesh.geometry.attributes.customColor.array;
+    for (let i = 0; i < MAX_TRAIL_LENGTH; i++) {
+      trailColors[i * 3] = lightColor.r;
+      trailColors[i * 3 + 1] = lightColor.g;
+      trailColors[i * 3 + 2] = lightColor.b;
+    }
+    lightTrailMesh.geometry.attributes.customColor.needsUpdate = true;
+  }
+
+  // Smooth particle transitions
+  updateParticlePositions();
+
+  // Apply rotation and scale with smoothing
+  applyTransformations(time);
+
+  renderer.render(scene, camera);
 }
 
 function updateParticlePositions() {
-    const positions = particleSystem.geometry.attributes.position.array;
-    const targetPositions = particleSystem.geometry.attributes.targetPosition.array;
-    const velocities = particleSystem.geometry.attributes.velocity.array;
+  const positions = particleSystem.geometry.attributes.position.array;
+  const targetPositions =
+    particleSystem.geometry.attributes.targetPosition.array;
+  const velocities = particleSystem.geometry.attributes.velocity.array;
 
-    const lerpFactor = 0.05;
-    const dampingFactor = 0.95;
+  const lerpFactor = 0.05;
+  const dampingFactor = 0.95;
 
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-        const i3 = i * 3;
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    const i3 = i * 3;
 
-        // Calculate direction to target
-        const dx = targetPositions[i3] - positions[i3];
-        const dy = targetPositions[i3 + 1] - positions[i3 + 1];
-        const dz = targetPositions[i3 + 2] - positions[i3 + 2];
+    // Calculate direction to target
+    const dx = targetPositions[i3] - positions[i3];
+    const dy = targetPositions[i3 + 1] - positions[i3 + 1];
+    const dz = targetPositions[i3 + 2] - positions[i3 + 2];
 
-        // Update velocities with spring-like behavior
-        velocities[i3] += dx * lerpFactor;
-        velocities[i3 + 1] += dy * lerpFactor;
-        velocities[i3 + 2] += dz * lerpFactor;
+    // Update velocities with spring-like behavior
+    velocities[i3] += dx * lerpFactor;
+    velocities[i3 + 1] += dy * lerpFactor;
+    velocities[i3 + 2] += dz * lerpFactor;
 
-        // Apply damping
-        velocities[i3] *= dampingFactor;
-        velocities[i3 + 1] *= dampingFactor;
-        velocities[i3 + 2] *= dampingFactor;
+    // Apply damping
+    velocities[i3] *= dampingFactor;
+    velocities[i3 + 1] *= dampingFactor;
+    velocities[i3 + 2] *= dampingFactor;
 
-        // Update positions
-        positions[i3] += velocities[i3];
-        positions[i3 + 1] += velocities[i3 + 1];
-        positions[i3 + 2] += velocities[i3 + 2];
+    // Update positions
+    positions[i3] += velocities[i3];
+    positions[i3 + 1] += velocities[i3 + 1];
+    positions[i3 + 2] += velocities[i3 + 2];
 
-        // Add subtle floating motion in nebula mode
-        if (state.currentMode === 'nebula') {
-            const offset = i * 0.01;
-            positions[i3] += Math.sin(performance.now() * 0.0005 + offset) * 0.001;
-            positions[i3 + 1] += Math.cos(performance.now() * 0.0003 + offset) * 0.001;
-        }
+    // Add subtle floating motion in nebula mode
+    if (state.currentMode === "nebula") {
+      const offset = i * 0.01;
+      positions[i3] += Math.sin(performance.now() * 0.0005 + offset) * 0.001;
+      positions[i3 + 1] +=
+        Math.cos(performance.now() * 0.0003 + offset) * 0.001;
     }
+  }
 
-    particleSystem.geometry.attributes.position.needsUpdate = true;
+  particleSystem.geometry.attributes.position.needsUpdate = true;
 }
 
 function applyTransformations(time) {
-    // Smooth rotation
-    const rotationSmoothing = 0.1;
-    state.targetRotation.x += state.rotationVelocity.x;
-    state.targetRotation.y += state.rotationVelocity.y;
+  // Smooth rotation
+  const rotationSmoothing = 0.1;
+  state.targetRotation.x += state.rotationVelocity.x;
+  state.targetRotation.y += state.rotationVelocity.y;
 
-    // Apply damping to velocity
-    state.rotationVelocity.x *= 0.95;
-    state.rotationVelocity.y *= 0.95;
+  // Apply damping to velocity
+  state.rotationVelocity.x *= 0.95;
+  state.rotationVelocity.y *= 0.95;
 
-    // Apply rotation to particle system
-    particleSystem.rotation.x += (state.targetRotation.x - particleSystem.rotation.x) * rotationSmoothing;
-    particleSystem.rotation.y += (state.targetRotation.y - particleSystem.rotation.y) * rotationSmoothing;
+  // Apply rotation to particle system
+  particleSystem.rotation.x +=
+    (state.targetRotation.x - particleSystem.rotation.x) * rotationSmoothing;
+  particleSystem.rotation.y +=
+    (state.targetRotation.y - particleSystem.rotation.y) * rotationSmoothing;
 
-    // Apply scale
-    const scaleSmoothing = 0.1;
-    particleSystem.scale.lerp(
-        new THREE.Vector3(state.targetScale, state.targetScale, state.targetScale),
-        scaleSmoothing
-    );
+  // Apply scale
+  const scaleSmoothing = 0.1;
+  particleSystem.scale.lerp(
+    new THREE.Vector3(state.targetScale, state.targetScale, state.targetScale),
+    scaleSmoothing,
+  );
 
-    // Also apply to star
-    const star = scene.getObjectByName('star');
-    if (star) {
-        star.rotation.copy(particleSystem.rotation);
-        star.scale.copy(particleSystem.scale);
-    }
+  // Also apply to star
+  const star = scene.getObjectByName("star");
+  if (star) {
+    star.rotation.copy(particleSystem.rotation);
+    star.scale.copy(particleSystem.scale);
+  }
 
-    // Add gentle auto-rotation in tree mode
-    if (state.currentMode === 'tree' && Math.abs(state.rotationVelocity.y) < 0.001) {
-        state.targetRotation.y += 0.002;
-    }
+  // Add gentle auto-rotation in tree mode
+  if (
+    state.currentMode === "tree" &&
+    Math.abs(state.rotationVelocity.y) < 0.001
+  ) {
+    state.targetRotation.y += 0.002;
+  }
 }
 
 // ===== Touch/Click handlers for modals =====
-document.addEventListener('DOMContentLoaded', () => {
-    // Close modals on click/touch
-    elements.photoModal?.addEventListener('click', hidePhoto);
-    elements.letterModal?.addEventListener('click', hideLoveLetter);
+document.addEventListener("DOMContentLoaded", () => {
+  // Close modals on click/touch
+  elements.photoModal?.addEventListener("click", hidePhoto);
+  elements.letterModal?.addEventListener("click", hideLoveLetter);
 
-    // Prevent propagation on content
-    document.getElementById('photo-container')?.addEventListener('click', e => e.stopPropagation());
-    document.getElementById('letter-container')?.addEventListener('click', e => e.stopPropagation());
+  // Prevent propagation on content
+  document
+    .getElementById("photo-container")
+    ?.addEventListener("click", (e) => e.stopPropagation());
+  document
+    .getElementById("letter-container")
+    ?.addEventListener("click", (e) => e.stopPropagation());
 });
 
 // ===== Start Application =====
